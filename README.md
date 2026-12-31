@@ -1,6 +1,6 @@
 # 3D reconstruction by space carving
 
-Reconstructs small objects as voxel models from a single video of a rotating turntable, using classic computer vision
+Reconstructs small objects as smooth coloured meshes from a single video of a rotating turntable, using classic computer vision
 only: camera calibration, coded markers, pose estimation and silhouettes. Python, OpenCV and NumPy, no machine learning.
 
 ![The four reconstructed models: toy parrot, toy triceratops, snack pack, figurine](docs/models.gif)
@@ -13,19 +13,23 @@ only: camera calibration, coded markers, pose estimation and silhouettes. Python
    with a single concave vertex, which fixes its orientation, and five dots that encode its index in binary. The refined
    corners of all the visible markers give the camera pose through PnP.
 3. **Silhouette** ([silhouette.py](silhouette.py)): separates the object from the blue backdrop with an HSV threshold.
-4. **Carving** ([voxels.py](voxels.py)): starts from a full cube of voxels, projects their centres into every frame and
-   removes those that fall outside the silhouette. The surface that is left is saved as a PLY mesh.
+4. **Carving** ([voxels.py](voxels.py)): starts from a full cube of voxels, projects their centres into every view and
+   removes those that fall outside the silhouette in more than 2% of the views. This tolerance keeps a few wrong
+   silhouettes or poses from erasing parts of the object.
+5. **Mesh** ([mesh.py](mesh.py)): keeps the largest connected component, smooths it and extracts its surface with the
+   naive surface nets algorithm. Each vertex takes its colour from the views that face it, with a depth test to skip those
+   where it is hidden. The result is saved as a PLY mesh.
 
 ## Results
 
-All the frames of each video are used, with a grid of 60 voxels per side.
+One frame every three is used, with a grid of 128 voxels per side.
 
-| Object | Frames | Voxel size | Voxels | Median reprojection error |
-|---|---|---|---|---|
-| 1. Toy parrot | 842 | 2.00 mm | 20,338 | 1.12 px |
-| 2. Toy triceratops | 645 | 2.08 mm | 6,892 | 1.14 px |
-| 3. Snack pack | 491 | 2.17 mm | 18,629 | 1.06 px |
-| 4. Figurine | 607 | 1.67 mm | 12,898 | 1.12 px |
+| Object | Views | Voxel size | Voxels | Vertices | Median reprojection error |
+|---|---|---|---|---|---|
+| 1. Toy parrot | 281 | 0.94 mm | 206,705 | 34,926 | 1.14 px |
+| 2. Toy triceratops | 215 | 0.98 mm | 72,614 | 21,131 | 1.14 px |
+| 3. Snack pack | 164 | 1.02 mm | 220,253 | 38,812 | 1.06 px |
+| 4. Figurine | 203 | 0.78 mm | 134,662 | 28,176 | 1.08 px |
 
 The videos are 1920x1080. The meshes are in [models](models) and can be opened with MeshLab or Blender. They include the
 top of the cup on which the objects stand.
@@ -42,7 +46,9 @@ python reconstruct.py --object 2
 
 The model is written to `output/2.ply`. Useful options:
 
-- `--voxels 100`: finer grid
+- `--voxels 200`: finer grid
+- `--step 1`: use every frame
+- `--tolerance 0`: strict carving, a single view is enough to remove a voxel
 - `--video path/to/video.mp4`, `--output path/to/model.ply`: custom input and output
 - `--no-display`: do not open the preview window
 
@@ -55,6 +61,8 @@ The input videos are course material and are not included. The scripts expect th
 ## Limitations
 
 - Space carving recovers the visual hull, so concavities that never appear in a silhouette are filled.
+- The camera sees 74-85% of the vertices well enough to colour them. The others, mostly on top of the objects, take the
+  colour of their neighbours.
 - The backdrop colour range is fixed and has to be tuned for other scenes.
 - The marker layout is the one of the printed turntable used in the videos.
 
