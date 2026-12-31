@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.idea/
+.vscode/
+
+# Course videos, not redistributed
+data/*.mp4
+
+# Generated meshes, the final ones are in models/
+output/
